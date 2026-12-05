@@ -24,7 +24,7 @@ body {
   position: relative;
   box-sizing: border-box;
   width: 730px;
-  height: 3995px;
+  height: 4200px; /* 3995 + 205 for the taller "Try it out" block */
   margin: 0 auto;
   padding: 31px 0 10px;
   display: flex;
@@ -101,8 +101,9 @@ body {
 .lc-hero__media .lc-anim { width: 100%; height: 100%; }
 
 /* ---------- 3 · YouTube player (730 × 415) ---------- */
-.lc-yt-wrap { width: 730px; height: 415px; }
-.lc-yt { position: absolute; left: 45px; top: 33px; width: 640px; height: 360px; border: 0; background: #0f1014; }
+.lc-try { width: 730px; height: 620px; }
+.lc-try__title { position: absolute; left: 0; right: 0; top: 30px; font-size: 32px; font-weight: 700; text-align: center; }
+.lc-try__demo { position: absolute; left: 20px; top: 84px; width: 690px; height: 516px; border: 0; border-radius: 12px; background: var(--lc-bg); }
 
 .lc-spacer { width: 730px; }
 
