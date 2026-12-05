@@ -30,8 +30,15 @@ body.dark{background:#3a3a3a}
 body.dark #bar,body.dark #credit{color:#cfd3dc}
 body.dark #credit{color:rgba(220,224,232,.6)}
 .embed #bar,.embed #credit{display:none}
-#hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;color:#cfd3dc;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:14px;pointer-events:none;display:none;z-index:3}
-.embed #hint{display:block}
+#gl{touch-action:none;outline:none}
+/* active state: yellow frame while the demo has keyboard focus */
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 2px rgba(255,200,5,.9);opacity:0;transition:opacity .15s}
+.focused #stage::after{opacity:1}
+/* call to action while the demo is not focused */
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:15px;font-weight:700;color:#fff;background:rgba(10,10,10,.72);padding:10px 18px;border-radius:22px;pointer-events:none;z-index:3;white-space:nowrap;transition:opacity .15s}
+#hint .m{display:none}
+.mobile #hint .d{display:none} .mobile #hint .m{display:inline}
+.focused #hint,.touched #hint,#load ~ #hint{opacity:0}
 #err{position:fixed;left:12px;bottom:12px;right:12px;color:#fff;background:#8a1c1c;padding:10px 12px;border-radius:6px;display:none;z-index:4;font-size:13px}
 </style>
 </head>
@@ -43,7 +50,7 @@ body.dark #credit{color:rgba(220,224,232,.6)}
 </div>
 <div id="credit">Modell: „Plate with Winged Griffin“, Cleveland Museum of Art (via Sketchfab)</div>
 <div id="stage"><canvas id="gl" tabindex="0"></canvas><canvas id="hud"></canvas></div>
-<div id="hint">Click into the scene, then use the shortcuts</div>
+<div id="hint"><span class="d">Click inside and use the Shortcuts</span><span class="m">Touch the plate to move the light</span></div>
 <div id="err"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
@@ -160,7 +167,7 @@ const PLATE_PIVOT = V(0.013112, -0.012342, 0.151176);
 const lights = [];
 {
   const L = makeLight({ sx: 0.11, sy: 0.11, energy: 1.6 });
-  L.pos.copy(PLATE_PIVOT).add(vecAzEl(rad(-102), rad(47)).multiplyScalar(0.45)); L.rel.copy(PLATE_PIVOT).sub(L.pos);
+  L.pos.copy(PLATE_PIVOT).add(vecAzEl(rad(-102), rad(47)).multiplyScalar(0.29)); L.rel.copy(PLATE_PIVOT).sub(L.pos);
   lights.push(L);
 }
 let active = 0;
@@ -350,15 +357,29 @@ function resize() {
   W = window.innerWidth; H = window.innerHeight; DPR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(DPR); renderer.setSize(W, H, false);
   hud.width = Math.round(W * DPR); hud.height = Math.round(H * DPR);
-  worldPerPx = Math.max(FRAME / W, FRAME / H);
+  fitView();
   makeTargets(Math.round(W * DPR), Math.round(H * DPR));
   dirty(true);
 }
+// Plate bounds in camera space (set once the model is loaded). The plate is centred horizontally, sits a little
+// below the frame centre (room for the operator header at the top) and fills ~70 % of the frame height.
+let plateBox = { cx: 0, cy: 0.035, w: 0.31, h: 0.30 }, viewOX = 0, viewOY = -0.035;
+const PLATE_FILL_H = 0.66, PLATE_FILL_W = 0.58, PLATE_CENTER_Y = 0.555; // fraction of frame height from the top
+function fitView() {
+  worldPerPx = Math.max(plateBox.w / (W * PLATE_FILL_W), plateBox.h / (H * PLATE_FILL_H));
+  viewOX = plateBox.cx; viewOY = plateBox.cy + (PLATE_CENTER_Y - 0.5) * H * worldPerPx;
+}
+function measurePlate(root) {
+  camera.updateMatrixWorld(); const inv = camera.matrixWorldInverse, b = new THREE.Box3(), p = V();
+  root.updateMatrixWorld(true);
+  root.traverse(o => { if (!o.isMesh) return; const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 3) b.expandByPoint(p.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); });
+  plateBox = { cx: (b.min.x + b.max.x) / 2, cy: (b.min.y + b.max.y) / 2, w: b.max.x - b.min.x, h: b.max.y - b.min.y };
+  fitView();
+}
 function setCameraJitter(jx, jy) {
-  const hw = W * worldPerPx / 2, hh = H * worldPerPx / 2, px = worldPerPx / DPR;
-  // centre the plate a little lower than the frame centre, so the overlay header sits above it
-  const oy = -0.035;
-  camera.left = -hw + jx * px; camera.right = hw + jx * px; camera.top = hh + jy * px + oy; camera.bottom = -hh + jy * px + oy;
+  const hw = W * worldPerPx / 2, hh = H * worldPerPx / 2, px = worldPerPx / DPR, ox = viewOX, oy = viewOY;
+  camera.left = -hw + jx * px + ox; camera.right = hw + jx * px + ox; camera.top = hh + jy * px + oy; camera.bottom = -hh + jy * px + oy;
   camera.updateProjectionMatrix();
 }
 
@@ -414,6 +435,10 @@ function project(vb) { // Blender space -> CSS px (y down)
 
 // ---------------------------------------------------------------- input state machine (LIGHTCONTROL_OT_adjust_light)
 let op = null; // {type, snapshot, ...}
+// Mobile (touch only): no keyboard, so the demo offers just Focus in Reflection mode by touching the plate
+let mobile = false;
+function setMobile(v) { mobile = v; document.body.classList.toggle('mobile', v); }
+if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) setMobile(true);
 let mouse = [W / 2, H / 2], shift = false;
 const OPS = { r: 'ROTATE', g: 'GRAB', f: 'FOCUS', d: 'DISTANCE', b: 'BRIGHTNESS', s: 'SIZE', a: 'ANGLE', c: 'COLOR', t: 'TILT', w: 'WINDING', ' ': 'PIVOT' };
 function startOp(type) {
@@ -567,13 +592,21 @@ glCanvas.addEventListener('pointermove', e => {
   mouse = [e.clientX, e.clientY];
   if (!op) return;
   if (['GRAB', 'FOCUS', 'PIVOT'].includes(op.type)) applyPointerOp();
-  else applyDelta(e.movementX, -e.movementY);
+  // Browsers report one huge movement delta when the pointer re-enters the frame (or the page scrolled / scaled the
+  // iframe meanwhile); that made the light jump away. Ignore such deltas.
+  else if (Math.abs(e.movementX) < 120 && Math.abs(e.movementY) < 120) applyDelta(e.movementX, -e.movementY);
 });
 glCanvas.addEventListener('pointerdown', e => {
-  glCanvas.focus();
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') { // mobile: drag on the plate = Focus (Reflection)
+    setMobile(true); document.body.classList.add('touched'); e.preventDefault(); glCanvas.setPointerCapture(e.pointerId);
+    mouse = [e.clientX, e.clientY]; startOp('FOCUS'); return;
+  }
+  glCanvas.focus({ preventScroll: true });
   if (!op) return;
   if (e.button === 0) approve(); else if (e.button === 2) cancel();
 });
+const endTouch = e => { if ((e.pointerType === 'touch' || e.pointerType === 'pen') && op) approve(); };
+glCanvas.addEventListener('pointerup', endTouch); glCanvas.addEventListener('pointercancel', endTouch);
 glCanvas.addEventListener('contextmenu', e => e.preventDefault());
 glCanvas.addEventListener('wheel', e => {
   if (!op && !e.shiftKey) return; // let the page scroll when no operation is running
@@ -608,8 +641,9 @@ function shadowOn() { ctx.shadowColor = 'rgba(13,13,26,0.5)'; ctx.shadowBlur = 4
 function shadowOff() { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; }
 
 // --- operation header / mode / value
-const widgetPos = () => [Math.round(W / 2) - 6 - 80 - 20, H - 75 - 80];
-const valuePos = () => [Math.round(W / 2) + 6 - 20, H - 75];
+const widgetPos = () => [Math.round(W / 2) - 6 - 80 - 20, H - HEADER_TOP - 80];
+const HEADER_TOP = 46; // header higher than the addon's 75 px, so it stays above the bigger plate
+const valuePos = () => [Math.round(W / 2) + 6 - 20, H - HEADER_TOP];
 function header(s, [x, y]) { font(28, true); const h = textDims(s)[1]; text(s, x, y - h, HEADER_COL); return [x, y - h]; }
 function mode(s, [x, y]) { font(12); const h = textDims(s)[1] + 9; text(s, x, y - h, MODE_COL); return [x, y - h]; }
 function value([x, y], v, prec = 1, unit = '', name = '', iconName = '', first = true, disabled = false) {
@@ -704,8 +738,9 @@ function cursorIcon(type, x, yb) { icon({ L: 'Icon_Click_Left', R: 'Icon_Click_R
 const SC = { // label, modifier
   rot: ['R'], grab: ['G'], focus: ['F'], dist: ['D'], bright: ['B'], size: ['S'], angle: ['A'], color: ['C'], tilt: ['T'], wind: ['W'],
   newL: ['E', 'Shift'], next: ['→'], prev: ['←'], del: ['X'], dup: ['D', 'Shift'], solo: ['S', 'Shift'], hide: ['H'], world: ['W', 'Shift'] };
-function rootList([x0, y0]) {
-  font(14); const sp = 15;
+// command lists sit at the bottom-left, a bit larger than in Blender (LIST_FONT / LIST_SP)
+const LIST_X = 44, LIST_DX = 66, LIST_FONT = 15, LIST_SP = 18, LIST_BOTTOM = 34;
+function rootItems() {
   const L = lights[active];
   let list = [[SC.rot, 'Rotation'], [SC.grab, 'Grab'], [SC.focus, 'Focus'], [SC.dist, 'Distance'], null, [SC.bright, 'Brightness'], [SC.size, 'Size'], [SC.angle, 'Angle'], [SC.color, 'Color']];
   if (advanced) {
@@ -714,22 +749,27 @@ function rootList([x0, y0]) {
       null, [SC.solo, soloIndex === active ? 'Unsolo Light' : 'Solo Light'], [SC.hide, 'Hide Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World']);
   }
   if (L.hidden) list = [[SC.hide, 'Show Light'], [SC.solo, 'Solo Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World'], null, [SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light']];
+  return list;
+}
+const rootHintShown = () => !advanced && !lights[active].hidden;
+function rootTop() { return LIST_BOTTOM + (rootItems().length - 1) * LIST_SP + (rootHintShown() ? 52 : 0); }
+function rootList([x0, y0]) {
+  font(LIST_FONT); const sp = LIST_SP, L = lights[active], list = rootItems();
   let c = -1;
   for (const it of list) {
     c++; if (!it) continue;
     const y = y0 - c * sp, [[key, mod], desc] = it;
     text(key, x0, y, MAIN);
     if (mod) { const iw = { Shift: 28, Ctrl: 25, Alt: 19 }[mod]; icon('Icon_Modifier_' + mod, Math.round(x0 - 5) - iw, Math.round(y), iw, 12); }
-    text(desc, x0 + 70, y, ACCENT);
+    text(desc, x0 + LIST_DX, y, ACCENT);
   }
-  if (!advanced && !L.hidden) {
+  if (rootHintShown()) {
     const yPos = y0 - (c + 1) * sp - 15, col = [1, 0.78431, 0.0196, 0.5], s1 = 'Press "L" to show';
     text(s1, x0, yPos, col); text('all Shortcuts', x0, yPos - textDims(s1)[1] - 5, col);
   }
 }
-function opList([x0, y0]) {
-  font(14); const sp = 18, t = op.type, L = lights[active];
-  const opts = {
+function opOptions() {
+  return {
     ROTATE: [['Shift', 'Slow Change'], ['U', 'Unpredictable'], ['X', 'Toggle X Axis'], ['Y', 'Toggle Y Axis']],
     GRAB: [['Space', 'Toggle Snapping']], FOCUS: [['Space', 'Toggle Modes']], PIVOT: [],
     BRIGHTNESS: [['Shift', 'Slow Change']],
@@ -737,8 +777,12 @@ function opList([x0, y0]) {
     DISTANCE: [['Shift', 'Slow Change'], ['Space', 'Brightness Conservation']],
     ANGLE: [['Shift', 'Slow Change'], ['Space', 'Brightness Conservation']],
     COLOR: [['Shift', 'Slow Change'], ['U', 'Unpredictable'], ['Space', op.colorMode === 'COLOR' ? 'Switch to Temperature' : 'Switch to Colors']],
-    TILT: [['Shift', 'Slow Change'], ['R', 'Reset Tilt']], WINDING: [['Shift', 'Slow Change'], ['R', 'Reset Winding']] }[t] || [];
-  opts.forEach(([k, d], i) => { text(k, x0, y0 - i * sp, MAIN); text(d, x0 + 70, y0 - i * sp, ACCENT); });
+    TILT: [['Shift', 'Slow Change'], ['R', 'Reset Tilt']], WINDING: [['Shift', 'Slow Change'], ['R', 'Reset Winding']] }[op.type] || [];
+}
+function opTop() { return LIST_BOTTOM + Math.max(opOptions().length - 1, 0) * LIST_SP; }
+function opList([x0, y0]) {
+  font(LIST_FONT); const sp = LIST_SP;
+  opOptions().forEach(([k, d], i) => { text(k, x0, y0 - i * sp, MAIN); text(d, x0 + LIST_DX, y0 - i * sp, ACCENT); });
 }
 
 // --- 3D gizmos
@@ -778,7 +822,7 @@ function slerp(a, b, t) { const ang = a.angleTo(b); if (ang < 1e-6) return a.clo
 // UI scale (Blender's ui_scale): the overlay is laid out for a ~1000 x 700 px viewport and shrinks in small embeds
 let UI = 1;
 function drawHUD() {
-  UI = clamp(Math.min(W / 1000, H / 700), 0.55, 1);
+  UI = clamp(Math.min(W / 880, H / 640), 0.6, 1.1);
   const W0 = W, H0 = H, m0 = mouse, wpp = worldPerPx;
   W = W0 / UI; H = H0 / UI; mouse = [m0[0] / UI, m0[1] / UI]; worldPerPx = wpp * UI;
   try { drawHUDInner(); } finally { W = W0; H = H0; mouse = m0; worldPerPx = wpp; }
@@ -839,21 +883,25 @@ function drawHUDInner() {
         if (op.axis !== 'Y') arrowsAtMouse('X', 'SATURATION'); if (op.axis !== 'X') arrowsAtMouse('Y', 'HUE');
       } else { p = mode('TEMPERATURE', p); value(p, Math.round(L.blackbody), 0, '°K'); arrowsAtMouse('X', 'TEMPERATURE'); }
     }
+    if (mobile) return;
     // approve / decline
-    font(14); text('Approve', 140, 480, ACCENT); cursorIcon('L', 70, 480); text('Decline', 140, 460, ACCENT); cursorIcon('R', 70, 460);
-    opList([70, 402]);
+    const top = opTop() + 54;
+    font(LIST_FONT); text('Approve', LIST_X + LIST_DX, top + 22, ACCENT); cursorIcon('L', LIST_X, top + 22); text('Decline', LIST_X + LIST_DX, top, ACCENT); cursorIcon('R', LIST_X, top);
+    opList([LIST_X, opTop()]);
   } else {
-    font(14); text('Save & Exit', 140, 480, ACCENT); cursorIcon('LR', 70, 480);
-    rootList([70, 402]);
+    if (mobile) return;
+    font(LIST_FONT); text('Save & Exit', LIST_X + LIST_DX, rootTop() + 62, ACCENT); cursorIcon('LR', LIST_X, rootTop() + 62);
+    rootList([LIST_X, rootTop()]);
   }
 }
 
 // ---------------------------------------------------------------- load model and run
-qbtn.addEventListener('click', () => { dirty(true); glCanvas.focus(); });
+qbtn.addEventListener('click', () => { dirty(true); glCanvas.focus({ preventScroll: true }); });
 
 if (window.self !== window.top) document.body.classList.add('embed');
-const hint = document.getElementById('hint');
-glCanvas.addEventListener('pointerdown', () => hint && hint.remove(), { once: true });
+// Outline + "Click inside" hint show whether the demo has keyboard focus
+const setFocused = v => document.body.classList.toggle('focused', v);
+glCanvas.addEventListener('focus', () => setFocused(true)); glCanvas.addEventListener('blur', () => { setFocused(false); shift = false; });
 window.addEventListener('resize', resize);
 resize();
 const loadEl = document.getElementById('load'), loadP = document.getElementById('loadp');
@@ -865,8 +913,9 @@ function onModel(gltf) {
       pickables.push(o);
     }
   });
-  scene.add(gltf.scene);
-  loadEl.remove(); glCanvas.focus(); dirty(true);
+  scene.add(gltf.scene); measurePlate(gltf.scene);
+  // no auto-focus: focusing inside an iframe can scroll the host page; the visitor clicks in (hint) instead
+  loadEl.remove(); dirty(true);
 }
 // The model ships as glTF JSON with an embedded buffer (the artifact host serves no .glb). It is rebuilt into a
 // GLB in memory so the loader needs no data: or blob: fetches.
