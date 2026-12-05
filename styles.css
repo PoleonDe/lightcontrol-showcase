@@ -1,0 +1,330 @@
+/* Light Control – Superhive product page
+   Fixed canvas 730 × 3995 px, built from Figma node 3:1484 ("Content").
+   All coordinates are Figma px. Every class is prefixed "lc-" so the page can be
+   dropped into another site without clashing. */
+
+:root {
+  --lc-yellow: #edc32c;      /* LightControl - IconHighlightColor */
+  --lc-gray-dark: #8e8e8e;   /* LightControl - IconDarkColor */
+  --lc-gray-light: #929292;  /* LightControl - IconLightColor */
+  --lc-bg: #181818;          /* LightControl - BackgroundGray */
+  --lc-ink: #edefff;
+  --lc-muted: #808a9c;
+}
+
+html, body { margin: 0; padding: 0; }
+body {
+  background: #0d0d0d;
+  padding: 40px 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- canvas ---------- */
+.lc-page {
+  position: relative;
+  box-sizing: border-box;
+  width: 730px;
+  height: 3995px;
+  margin: 0 auto;
+  padding: 31px 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  background: var(--lc-bg);
+  border-radius: 24px;
+  box-shadow: 0 4px 4px rgba(0, 0, 0, .25);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #fff;
+  line-height: normal;
+}
+/* 1px stroke on left/right/bottom, drawn above the content like Figma does */
+.lc-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #efefef;
+  border-top: 0;
+  border-radius: 24px;
+  pointer-events: none;
+  z-index: 10;
+}
+.lc-page *, .lc-page *::before, .lc-page *::after { box-sizing: border-box; }
+.lc-page p { margin: 0; }
+.lc-page img, .lc-page video { display: block; max-width: none; }
+.lc-page section, .lc-spacer, .lc-footer { position: relative; flex: none; z-index: 1; }
+
+.lc-y { color: var(--lc-yellow); }
+.lc-flip-x { transform: scaleX(-1); }
+/* Figma "text-box-trim: cap / alphabetic": the box spans cap height → baseline.
+   For Inter, line-height = cap height (0.727em) gives exactly that box in every browser. */
+.lc-trim { line-height: .727; white-space: nowrap; }
+
+/* vertical 136px divider (Figma: 136×1 image rotated 90°) */
+.lc-vdiv {
+  position: absolute;
+  width: 1px;
+  height: 136px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lc-vdiv img { width: 136px; height: 1px; flex: none; transform: rotate(90deg); }
+
+/* ---------- background glows ---------- */
+.lc-glows { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.lc-glow { position: absolute; }
+.lc-glow--689  { left: -394.92px; top: 369.08px;  width: 826.8px; height: 1246.8px; }
+.lc-glow--690  { left: 215.08px;  top: -111.89px; width: 826.8px; height: 1016.8px; }
+.lc-glow--691a { left: -461.9px;  top: 1495.1px;  width: 960.8px; height: 1097.8px; }
+.lc-glow--692  { left: 297.1px;   top: 2697.1px;  width: 960.8px; height: 1097.8px; }
+
+/* ---------- 1 · USP (730 × 177) ---------- */
+.lc-usp { width: 730px; height: 177px; overflow: hidden; }
+.lc-usp p { position: absolute; font-weight: 700; white-space: nowrap; }
+.lc-usp__click      { left: 49px;  top: 46px;  font-size: 32px; color: var(--lc-yellow); }
+.lc-usp__lighting   { left: 49px;  top: 79px;  font-size: 28px; }
+.lc-usp__cursor     { position: absolute; left: 198px; top: 50.75px; width: 42.5px; height: 59.25px; }
+.lc-usp__pct        { left: 309px; top: 36px;  font-size: 42px; color: var(--lc-yellow); }
+.lc-usp__faster     { left: 312px; top: 78px;  font-size: 30px; }
+.lc-usp__than       { left: 291px; top: 115px; font-size: 10px; color: var(--lc-gray-dark); }
+.lc-usp__screen     { position: absolute; left: 533px; top: 41px; width: 126px; height: 89.745px; }
+.lc-usp__fullscreen,
+.lc-usp__workflow   { left: 510px; width: 171px; text-align: center; font-size: 26px; }
+.lc-usp__fullscreen { top: 50px; color: var(--lc-yellow); }
+.lc-usp__workflow   { top: 79px; }
+
+/* ---------- 2 · Hero motorcycle (654 × 381) ---------- */
+.lc-hero { width: 654px; height: 381px; }
+/* render is 960×600 with alpha; scaled so the bike fills the Figma image slot */
+.lc-hero__media { position: absolute; left: 1px; top: -14px; width: 619px; height: 387px; }
+.lc-hero__media .lc-anim { width: 100%; height: 100%; }
+
+/* ---------- 3 · YouTube player (730 × 415) ---------- */
+.lc-yt-wrap { width: 730px; height: 415px; }
+.lc-yt { position: absolute; left: 45px; top: 33px; width: 640px; height: 360px; border: 0; background: #0f1014; }
+
+.lc-spacer { width: 730px; }
+
+/* ---------- 4 · Showcase (729 × 820) ---------- */
+.lc-showcase { width: 729px; height: 820px; }
+.lc-showcase__block  { position: absolute; left: -13px; top: 0; width: 755px; height: 735px; }
+/* plate render 730×600, placed so the plate matches the Figma plate */
+.lc-showcase__stage  { position: absolute; left: -1px; top: 23px; width: 730px; height: 600px; }
+.lc-showcase__stage > * { width: 100%; height: 100%; }
+
+/* Operator HUD – Figma "OperationHeader Horizontal" (16:1727).
+   One scale (×1.05) for every operation, so text keeps its size between demos.
+   The text column fits the widest regular title ("DISTANCE", 142 px).
+   "BRIGHTNESS" and "MANAGE LIGHTING" use a compact 23 px title instead;
+   "MANAGE LIGHTING" has no icon and starts where the icon would be. */
+.lc-hud {
+  --lc-hud-text: 148px;              /* text column width (native px) */
+  position: absolute;
+  left: 457px; top: 664px;
+  width: calc(101px + var(--lc-hud-text)); height: 99px;
+  transform: scale(1.05);
+  transform-origin: 0 0;
+  color: var(--lc-ink);
+}
+.lc-hud__icon { position: absolute; left: 12px; top: 7px; width: 80px; height: 80px; }
+.lc-hud__icon > svg, .lc-hud__icon > canvas, .lc-hud__icon > img { position: absolute; inset: 0; width: 80px; height: 80px; }
+.lc-hud__tex { object-fit: cover; }
+.lc-hud__light { inset: 8px !important; width: 64px !important; height: 64px !important; }
+.lc-hud__wheel {        /* Operators_Color_Wheel: red at the top, hue turning counter-clockwise */
+  position: absolute; left: 10px; top: 5px; width: 60px; height: 60px; border-radius: 50%;
+  background: conic-gradient(#f00, #f0f, #00f, #0ff, #0f0, #ff0, #f00);
+  -webkit-mask: radial-gradient(circle, transparent 26.5px, #000 27px, #000 29.5px, transparent 30px);
+          mask: radial-gradient(circle, transparent 26.5px, #000 27px, #000 29.5px, transparent 30px);
+}
+.lc-hud.no-icon .lc-hud__icon { display: none; }
+.lc-hud.no-icon .lc-hud__text { left: 12px; max-width: none; }
+.lc-hud__text { position: absolute; left: 101px; top: 7px; display: flex; flex-direction: column; align-items: flex-start; max-width: var(--lc-hud-text); }
+.lc-hud__text .lc-hud__title { font-size: 28px; font-weight: 700; margin-bottom: 11px; }
+.lc-hud.has-mode .lc-hud__title { margin-bottom: 9px; }
+.lc-hud__text .lc-hud__title.is-compact { font-size: 23px; }
+.lc-hud__text .lc-hud__mode { font-size: 12px; color: var(--lc-muted); margin-bottom: 11px; }
+.lc-hud:not(.has-mode) .lc-hud__mode { display: none; }
+.lc-hud__vals { display: flex; flex-direction: column; gap: 7px; font-size: 16px; }
+.lc-hud__val { display: flex; align-items: center; gap: 5px; max-width: var(--lc-hud-text); }
+/* ellipsis needs overflow:hidden – pad the clip box so ascenders/descenders survive the cap-height trim */
+.lc-hud__val p { overflow: hidden; text-overflow: ellipsis; padding: 2px 0 5px; margin: -2px 0 -5px; }
+.lc-hud__vicon { flex: none; }
+.lc-hud__vals.is-pairs { display: grid; grid-template-columns: max-content max-content; column-gap: 6px; row-gap: 7px; }
+
+/* previous / next arrows over the plate stage.
+   Idle: a small nudge every few seconds. Hover: darker, slightly larger, chevron leans out.
+   Click (.is-pressed): the chevron shoots out and slides back in from the other side. */
+.lc-arrow {
+  --lc-dir: 1;                                   /* 1 = next (right), -1 = previous (left) */
+  position: absolute;
+  top: 318px;
+  z-index: 3;
+  width: 44px; height: 44px;
+  padding: 0; margin: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: rgba(24, 24, 24, .26);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .12);
+  color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  transition: background .25s ease, transform .25s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s ease;
+}
+.lc-arrow--prev { left: 18px; --lc-dir: -1; }
+.lc-arrow--next { right: 18px; }
+.lc-arrow svg {
+  fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  animation: lc-arrow-idle 3.2s ease-in-out infinite;
+  transition: transform .25s ease;
+}
+.lc-arrow--prev svg { animation-delay: 1.6s; }    /* the two arrows take turns */
+.lc-arrow:hover, .lc-arrow:focus-visible {
+  background: rgba(24, 24, 24, .5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .22);
+  transform: scale(1.08);
+}
+.lc-arrow:hover svg, .lc-arrow:focus-visible svg { animation-play-state: paused; transform: translateX(calc(var(--lc-dir) * 2px)); }
+.lc-arrow:active { transform: scale(.94); }
+.lc-arrow:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.lc-arrow.is-pressed svg { animation: lc-arrow-shoot .45s cubic-bezier(.4, 0, .2, 1); }
+@keyframes lc-arrow-idle {
+  0%, 70%, 100% { transform: translateX(0); }
+  78% { transform: translateX(calc(var(--lc-dir) * 4px)); }
+  86% { transform: translateX(calc(var(--lc-dir) * -1px)); }
+  92% { transform: translateX(calc(var(--lc-dir) * 2px)); }
+}
+@keyframes lc-arrow-shoot {
+  0%   { transform: translateX(0); opacity: 1; }
+  45%  { transform: translateX(calc(var(--lc-dir) * 22px)); opacity: 0; }
+  46%  { transform: translateX(calc(var(--lc-dir) * -22px)); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+/* gallery dots – every dot owns a fixed 18 px slot, so the row never shifts;
+   only the circle inside scales (7 px ↔ 18 px). Selecting pops it with a slight
+   overshoot and a soft ring. Inactive shadows are pre-divided by the scale. */
+.lc-dots { position: absolute; left: 28px; top: 669px; height: 18px; display: flex; align-items: center; gap: 5px; }
+.lc-dot {
+  position: relative;
+  flex: none;
+  width: 18px; height: 18px;
+  padding: 0; margin: 0;
+  border: 0; background: none;
+  cursor: pointer;
+}
+.lc-dot::before {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(#d2d2d2, #fff);
+  box-shadow: inset 0 0 0 2.5px rgba(205, 205, 205, .6), 0 5px 10px rgba(0, 0, 0, .35);
+  transform: scale(.39);                                   /* 7 px */
+  transition: transform .35s cubic-bezier(.4, 0, .2, 1), box-shadow .35s ease;
+}
+.lc-dot::after { content: ""; position: absolute; inset: -4px; }  /* larger hit area */
+.lc-dot:not(.is-active):hover::before { transform: scale(.5); }
+.lc-dot.is-active::before {
+  background: linear-gradient(#cdcdcd, #fff) #f9fbfc;
+  box-shadow: inset 0 0 0 1px rgba(186, 186, 186, .55), 1px 4px 4px rgba(0, 0, 0, .25), .5px 1px 2px rgba(0, 0, 0, .27);
+  transform: scale(1);
+  transition: transform .55s cubic-bezier(.34, 1.7, .5, 1), box-shadow .35s ease;
+  animation: lc-dot-ring .7s ease-out;
+}
+@keyframes lc-dot-ring {
+  from { box-shadow: inset 0 0 0 1px rgba(186, 186, 186, .55), 1px 4px 4px rgba(0, 0, 0, .25), .5px 1px 2px rgba(0, 0, 0, .27), 0 0 0 0 rgba(255, 255, 255, .7); }
+  to   { box-shadow: inset 0 0 0 1px rgba(186, 186, 186, .55), 1px 4px 4px rgba(0, 0, 0, .25), .5px 1px 2px rgba(0, 0, 0, .27), 0 0 0 9px rgba(255, 255, 255, 0); }
+}
+.lc-dot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) {
+  .lc-dot::before, .lc-arrow, .lc-arrow svg { transition: none; animation: none; }
+}
+
+.lc-showcase__title { position: absolute; left: 28px; top: 746px; font-size: 20px; font-weight: 700; text-transform: uppercase; }
+.lc-showcase__sub   { position: absolute; left: 28px; top: 772px; font-size: 16px; color: var(--lc-gray-light); text-transform: uppercase; }
+
+/* ---------- 5 · All lights (728 × 292) ---------- */
+.lc-lights { width: 728px; height: 292px; overflow: hidden; }
+.lc-lights__title { position: absolute; left: 138px; top: 38px; width: 462px; font-size: 32px; font-weight: 700; text-align: center; }
+.lc-lights__icon  { position: absolute; top: 114px; width: 64px; height: 64px; }
+.lc-lights__label { position: absolute; top: 200px; font-size: 26px; font-weight: 500; letter-spacing: 3.9px; white-space: nowrap; }
+
+/* ---------- 6 · Procedural softbox (730 × 431) ---------- */
+.lc-softbox { width: 730px; height: 431px; overflow: hidden; }
+/* the 960×500 render is shown twice, each copy cropped to one part */
+/* shoe crop: right part of the render (x ≥ 380, right of the texture) at 80 % */
+.lc-softbox__shoe    { position: absolute; left: 204px; top: 34px; width: 464px; height: 400px; overflow: hidden; }
+.lc-softbox__shoe .lc-anim    { position: absolute; left: -304px; top: 0; width: 768px; height: 400px; }
+.lc-softbox__texture { position: absolute; left: 135px; top: 103px; width: 162px; height: 162px; overflow: hidden; }
+.lc-softbox__texture .lc-anim { position: absolute; left: -70.875px; top: -77.203px; width: 607.5px; height: 316.406px; }
+.lc-softbox__frame   { position: absolute; left: 127px; top: 95px; width: 178px; height: 178px; border: 2px solid var(--lc-yellow); }
+.lc-softbox__h1, .lc-softbox__h2 { position: absolute; left: 127px; font-weight: 700; white-space: nowrap; }
+.lc-softbox__h1 { top: 21px; font-size: 32px; color: var(--lc-yellow); }
+.lc-softbox__h2 { top: 52px; font-size: 28px; }
+
+/* ---------- 7 · Textures (730 × 536) ---------- */
+.lc-textures { width: 730px; height: 536px; }
+.lc-textures__h1, .lc-textures__h2 { position: absolute; left: 181px; font-weight: 700; white-space: nowrap; }
+.lc-textures__h1 { top: 25px; font-size: 32px; color: var(--lc-yellow); }
+.lc-textures__h2 { top: 56px; font-size: 28px; }
+.lc-textures__grid {
+  position: absolute;
+  left: 181px; top: 99px;
+  width: 368px;
+  display: grid;
+  grid-template-columns: repeat(5, 64px);
+  gap: 12px;
+}
+.lc-textures__grid img { width: 64px; height: 64px; object-fit: cover; }
+.lc-textures__note { position: absolute; left: 181px; top: 486px; width: 368px; font-size: 14px; }
+
+/* ---------- 8 · Donation (730 × 313) ---------- */
+.lc-donate { width: 730px; height: 313px; overflow: hidden; }
+.lc-donate__heart-a { position: absolute; left: 166.09px; top: 49.32px; width: 157.917px; height: 169.286px; }
+.lc-donate__heart-b { position: absolute; left: 181.49px; top: 50.07px; width: 127.006px; height: 143.426px; transform: scaleX(-1); }
+.lc-donate__heart-b img { position: absolute; left: .495px; top: -1.879px; width: 131.409px; height: 147.081px; }
+.lc-donate p { position: absolute; white-space: nowrap; }
+.lc-donate__pct     { left: 355px; top: 25px; font-size: 96px; font-weight: 700; color: var(--lc-yellow); }
+.lc-donate__to      { left: 454px; top: 132px; transform: translateX(-50%); font-size: 30px; color: #858585; }
+.lc-donate__blender { left: 359px; top: 164.2px; font-size: 41px; font-weight: 700; }
+.lc-donate .lc-donate__text { left: 27px; top: 247px; width: 676px; white-space: normal; font-size: 12px; color: var(--lc-gray-dark); text-align: center; }
+
+/* ---------- 9 · Versions (730 × 140) ---------- */
+.lc-versions { width: 730px; height: 140px; background: var(--lc-bg); text-align: center; }
+.lc-versions__title { position: absolute; left: 0; right: 0; top: 27px; font-size: 32px; font-weight: 700; }
+.lc-versions__list  { position: absolute; left: 2px; right: 2px; top: 81px; font-size: 20px; }
+
+/* ---------- 10 · Special thanks (730 × 109) ---------- */
+.lc-thanks { width: 730px; height: 109px; background: var(--lc-bg); text-align: center; }
+.lc-thanks__title { position: absolute; left: 0; right: 0; top: 18px; font-size: 32px; font-weight: 700; }
+.lc-thanks__text  { position: absolute; left: 35px; right: 35px; top: 66px; font-size: 12px; }
+
+/* ---------- 11 · Models used (730 × 271) ---------- */
+.lc-models { width: 730px; height: 271px; }
+.lc-models__row { position: absolute; left: 0; right: 1px; top: 32px; display: flex; justify-content: center; gap: 51px; }
+.lc-model {
+  position: relative; flex: none;
+  width: 128px; height: 183px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #1a1a1a;
+  box-shadow: 0 4px 4px rgba(0, 0, 0, .25);
+  color: #fff;
+  text-decoration: none;
+  font-family: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Inter", sans-serif;
+  font-weight: 700;
+  text-align: center;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.lc-model:hover, .lc-model:focus-visible { transform: translateY(-3px); box-shadow: 0 8px 14px rgba(0, 0, 0, .35); }
+.lc-model__img { position: absolute; left: 0; top: 0; width: 128px; height: 128px; overflow: hidden; }
+.lc-model__contain { position: absolute; left: 0; top: 26.7px; width: 128px; height: 74.6px; }
+.lc-model__cover   { position: absolute; left: -4px; top: 0; width: 136px; height: 128px; }
+.lc-model__boot    { position: absolute; left: -31.55px; top: 14.27px; width: 184.55px; height: 109.62px; }
+.lc-model__name, .lc-model__author { position: absolute; left: 4px; right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-model__name   { top: 133px; font-size: 10px; }
+.lc-model__author { top: 146px; font-size: 8px; color: #858585; }
+.lc-models__note { position: absolute; left: 0; right: -1px; top: 239px; font-size: 12px; color: var(--lc-gray-light); text-align: center; }
+
+.lc-footer { width: 730px; height: 40px; background: var(--lc-bg); border-radius: 0 0 24px 24px; }
