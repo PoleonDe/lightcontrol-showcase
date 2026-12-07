@@ -50,7 +50,7 @@ body.dark #credit{color:rgba(220,224,232,.6)}
 </div>
 <div id="credit">Modell: „Plate with Winged Griffin“, Cleveland Museum of Art (via Sketchfab)</div>
 <div id="stage"><canvas id="gl" tabindex="0"></canvas><canvas id="hud"></canvas></div>
-<div id="hint"><span class="d">Click inside and use the Shortcuts</span><span class="m">Touch the plate to move the light</span></div>
+<div id="hint"><span class="d">Click inside and use the Shortcuts</span><span class="m">Drag on the plate to orbit the light</span></div>
 <div id="err"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
@@ -124,7 +124,7 @@ function makeLight(o) {
   lightCounter++;
   return Object.assign({ name: 'Area Light' + (lightCounter > 1 ? '.00' + (lightCounter - 1) : ''), pos: V(), rel: V(0, 0, -1),
     tilt: [0, 0], winding: 0, sx: 0.5, sy: 0.5, energy: 10, color: [1, 1, 1], spread: Math.PI, shape: 'RECTANGLE',
-    hidden: false, blackbody: 6500 }, o);
+    hidden: false, blackbody: 6500, mask: null }, o);
 }
 const cloneLight = L => ({ ...L, pos: L.pos.clone(), rel: L.rel.clone(), tilt: [...L.tilt], color: [...L.color] });
 const pivotOf = L => L.pos.clone().add(L.rel);
@@ -157,6 +157,30 @@ function setRotation(L, az, el) {
 function setPositionByPivot(L, piv) { L.pos.copy(piv).sub(L.rel); }
 function setPivotWorld(L, piv) { L.rel.copy(piv).sub(L.pos); if (L.rel.x === 0 && L.rel.y === 0) L.rel.applyAxisAngle(V(1, 0, 0), rad(0.1)); }
 const lightArea = L => L.shape === 'ELLIPSE' ? Math.PI * L.sx * L.sy / 4 : L.sx * L.sy;
+
+// ---------------------------------------------------------------- mask textures (addon textures/Circular + LinesSplit)
+// grid = 16 x 16 cell means of the 16 bit mask (row 0 = top of the image). In the addon the image is mapped with the
+// light's parametric coordinates rotated by 90°: image x runs along the light's local -Y, image y along local X.
+const MASK_DATA = {"Circular":[{"name":"Circular_0_Hemisphere","grid":[0.0,0.0,0.0,0.0,0.032,0.148,0.256,0.317,0.317,0.256,0.148,0.032,0.0,0.0,0.0,0.0,0.0,0.0,0.004,0.147,0.369,0.485,0.547,0.575,0.575,0.547,0.485,0.369,0.147,0.004,0.0,0.0,0.0,0.004,0.204,0.451,0.575,0.652,0.699,0.721,0.721,0.699,0.652,0.575,0.451,0.204,0.004,0.0,0.0,0.147,0.451,0.602,0.699,0.763,0.803,0.822,0.822,0.803,0.763,0.699,0.602,0.451,0.147,0.0,0.032,0.369,0.575,0.699,0.783,0.841,0.878,0.895,0.895,0.878,0.841,0.783,0.699,0.575,0.369,0.032,0.148,0.485,0.652,0.763,0.841,0.895,0.93,0.946,0.946,0.93,0.895,0.841,0.763,0.652,0.485,0.148,0.256,0.547,0.699,0.803,0.878,0.93,0.963,0.979,0.979,0.963,0.93,0.878,0.803,0.699,0.547,0.256,0.317,0.575,0.721,0.822,0.895,0.946,0.979,0.995,0.995,0.979,0.946,0.895,0.822,0.721,0.575,0.317,0.317,0.575,0.721,0.822,0.895,0.946,0.979,0.995,0.995,0.979,0.946,0.895,0.822,0.721,0.575,0.317,0.256,0.547,0.699,0.803,0.878,0.93,0.963,0.979,0.979,0.963,0.93,0.878,0.803,0.699,0.547,0.256,0.148,0.485,0.652,0.763,0.841,0.895,0.93,0.946,0.946,0.93,0.895,0.841,0.763,0.652,0.485,0.148,0.032,0.369,0.575,0.699,0.783,0.841,0.878,0.895,0.895,0.878,0.841,0.783,0.699,0.575,0.369,0.032,0.0,0.147,0.451,0.602,0.699,0.763,0.803,0.822,0.822,0.803,0.763,0.699,0.602,0.451,0.147,0.0,0.0,0.004,0.204,0.451,0.575,0.652,0.699,0.721,0.721,0.699,0.652,0.575,0.451,0.204,0.004,0.0,0.0,0.0,0.004,0.147,0.369,0.485,0.547,0.575,0.575,0.547,0.485,0.369,0.147,0.004,0.0,0.0,0.0,0.0,0.0,0.0,0.032,0.148,0.256,0.317,0.317,0.256,0.148,0.032,0.0,0.0,0.0,0.0]},{"name":"Circular_1_Cone","grid":[0.0,0.0,0.0,0.0,0.003,0.021,0.045,0.06,0.06,0.045,0.021,0.003,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.021,0.077,0.129,0.165,0.184,0.184,0.165,0.129,0.077,0.021,0.0,0.0,0.0,0.0,0.0,0.032,0.111,0.184,0.244,0.286,0.309,0.309,0.286,0.244,0.184,0.111,0.032,0.0,0.0,0.0,0.021,0.111,0.204,0.286,0.356,0.406,0.433,0.433,0.406,0.356,0.286,0.204,0.111,0.021,0.0,0.003,0.077,0.184,0.286,0.38,0.461,0.523,0.557,0.557,0.523,0.461,0.38,0.286,0.184,0.077,0.003,0.021,0.129,0.244,0.356,0.461,0.557,0.634,0.679,0.679,0.634,0.557,0.461,0.356,0.244,0.129,0.021,0.045,0.165,0.286,0.406,0.523,0.634,0.732,0.799,0.799,0.732,0.634,0.523,0.406,0.286,0.165,0.045,0.06,0.184,0.309,0.433,0.557,0.679,0.799,0.904,0.904,0.799,0.679,0.557,0.433,0.309,0.184,0.06,0.06,0.184,0.309,0.433,0.557,0.679,0.799,0.904,0.904,0.799,0.679,0.557,0.433,0.309,0.184,0.06,0.045,0.165,0.286,0.406,0.523,0.634,0.732,0.799,0.799,0.732,0.634,0.523,0.406,0.286,0.165,0.045,0.021,0.129,0.244,0.356,0.461,0.557,0.634,0.679,0.679,0.634,0.557,0.461,0.356,0.244,0.129,0.021,0.003,0.077,0.184,0.286,0.38,0.461,0.523,0.557,0.557,0.523,0.461,0.38,0.286,0.184,0.077,0.003,0.0,0.021,0.111,0.204,0.286,0.356,0.406,0.433,0.433,0.406,0.356,0.286,0.204,0.111,0.021,0.0,0.0,0.0,0.032,0.111,0.184,0.244,0.286,0.309,0.309,0.286,0.244,0.184,0.111,0.032,0.0,0.0,0.0,0.0,0.0,0.021,0.077,0.129,0.165,0.184,0.184,0.165,0.129,0.077,0.021,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.003,0.021,0.045,0.06,0.06,0.045,0.021,0.003,0.0,0.0,0.0,0.0]},{"name":"Circular_2_Bell","grid":[0.0,0.0,0.0,0.0,0.001,0.003,0.006,0.008,0.008,0.006,0.003,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.003,0.011,0.024,0.038,0.047,0.047,0.038,0.024,0.011,0.003,0.0,0.0,0.0,0.0,0.0,0.004,0.018,0.047,0.085,0.121,0.143,0.143,0.121,0.085,0.047,0.018,0.004,0.0,0.0,0.0,0.003,0.018,0.058,0.121,0.196,0.261,0.3,0.3,0.261,0.196,0.121,0.058,0.018,0.003,0.0,0.001,0.011,0.047,0.121,0.227,0.343,0.442,0.499,0.499,0.442,0.343,0.227,0.121,0.047,0.011,0.001,0.003,0.024,0.085,0.196,0.343,0.499,0.63,0.704,0.704,0.63,0.499,0.343,0.196,0.085,0.024,0.003,0.006,0.038,0.121,0.261,0.442,0.63,0.785,0.872,0.872,0.785,0.63,0.442,0.261,0.121,0.038,0.006,0.008,0.047,0.143,0.3,0.499,0.704,0.872,0.967,0.967,0.872,0.704,0.499,0.3,0.143,0.047,0.008,0.008,0.047,0.143,0.3,0.499,0.704,0.872,0.967,0.967,0.872,0.704,0.499,0.3,0.143,0.047,0.008,0.006,0.038,0.121,0.261,0.442,0.63,0.785,0.872,0.872,0.785,0.63,0.442,0.261,0.121,0.038,0.006,0.003,0.024,0.085,0.196,0.343,0.499,0.63,0.704,0.704,0.63,0.499,0.343,0.196,0.085,0.024,0.003,0.001,0.011,0.047,0.121,0.227,0.343,0.442,0.499,0.499,0.442,0.343,0.227,0.121,0.047,0.011,0.001,0.0,0.003,0.018,0.058,0.121,0.196,0.261,0.3,0.3,0.261,0.196,0.121,0.058,0.018,0.003,0.0,0.0,0.0,0.004,0.018,0.047,0.085,0.121,0.143,0.143,0.121,0.085,0.047,0.018,0.004,0.0,0.0,0.0,0.0,0.0,0.003,0.011,0.024,0.038,0.047,0.047,0.038,0.024,0.011,0.003,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.001,0.003,0.006,0.008,0.008,0.006,0.003,0.001,0.0,0.0,0.0,0.0]},{"name":"Circular_3_Gaussian","grid":[0.0,0.0,0.0,0.0,0.001,0.002,0.003,0.004,0.004,0.003,0.002,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.001,0.002,0.004,0.007,0.011,0.013,0.013,0.011,0.007,0.004,0.002,0.001,0.0,0.0,0.0,0.001,0.002,0.006,0.013,0.024,0.036,0.044,0.044,0.036,0.024,0.013,0.006,0.002,0.001,0.0,0.0,0.002,0.006,0.016,0.036,0.066,0.1,0.122,0.122,0.1,0.066,0.036,0.016,0.006,0.002,0.0,0.001,0.004,0.013,0.036,0.081,0.15,0.225,0.276,0.276,0.225,0.15,0.081,0.036,0.013,0.004,0.001,0.002,0.007,0.024,0.066,0.15,0.276,0.414,0.508,0.508,0.414,0.276,0.15,0.066,0.024,0.007,0.002,0.003,0.011,0.036,0.1,0.225,0.414,0.622,0.762,0.762,0.622,0.414,0.225,0.1,0.036,0.011,0.003,0.004,0.013,0.044,0.122,0.276,0.508,0.762,0.934,0.934,0.762,0.508,0.276,0.122,0.044,0.013,0.004,0.004,0.013,0.044,0.122,0.276,0.508,0.762,0.934,0.934,0.762,0.508,0.276,0.122,0.044,0.013,0.004,0.003,0.011,0.036,0.1,0.225,0.414,0.622,0.762,0.762,0.622,0.414,0.225,0.1,0.036,0.011,0.003,0.002,0.007,0.024,0.066,0.15,0.276,0.414,0.508,0.508,0.414,0.276,0.15,0.066,0.024,0.007,0.002,0.001,0.004,0.013,0.036,0.081,0.15,0.225,0.276,0.276,0.225,0.15,0.081,0.036,0.013,0.004,0.001,0.0,0.002,0.006,0.016,0.036,0.066,0.1,0.122,0.122,0.1,0.066,0.036,0.016,0.006,0.002,0.0,0.0,0.001,0.002,0.006,0.013,0.024,0.036,0.044,0.044,0.036,0.024,0.013,0.006,0.002,0.001,0.0,0.0,0.0,0.001,0.002,0.004,0.007,0.011,0.013,0.013,0.011,0.007,0.004,0.002,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.001,0.002,0.003,0.004,0.004,0.003,0.002,0.001,0.0,0.0,0.0,0.0]},{"name":"Circular_4_Thorn","grid":[0.0,0.0,0.0,0.0,0.001,0.002,0.003,0.004,0.004,0.003,0.002,0.001,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.002,0.004,0.008,0.012,0.014,0.014,0.012,0.008,0.004,0.002,0.0,0.0,0.0,0.0,0.0,0.002,0.007,0.014,0.023,0.033,0.039,0.039,0.033,0.023,0.014,0.007,0.002,0.0,0.0,0.0,0.002,0.007,0.017,0.033,0.053,0.074,0.087,0.087,0.074,0.053,0.033,0.017,0.007,0.002,0.0,0.001,0.004,0.014,0.033,0.063,0.103,0.144,0.171,0.171,0.144,0.103,0.063,0.033,0.014,0.004,0.001,0.002,0.008,0.023,0.053,0.103,0.171,0.247,0.303,0.303,0.247,0.171,0.103,0.053,0.023,0.008,0.002,0.003,0.012,0.033,0.074,0.144,0.247,0.38,0.495,0.495,0.38,0.247,0.144,0.074,0.033,0.012,0.003,0.004,0.014,0.039,0.087,0.171,0.303,0.495,0.729,0.729,0.495,0.303,0.171,0.087,0.039,0.014,0.004,0.004,0.014,0.039,0.087,0.171,0.303,0.495,0.729,0.729,0.495,0.303,0.171,0.087,0.039,0.014,0.004,0.003,0.012,0.033,0.074,0.144,0.247,0.38,0.495,0.495,0.38,0.247,0.144,0.074,0.033,0.012,0.003,0.002,0.008,0.023,0.053,0.103,0.171,0.247,0.303,0.303,0.247,0.171,0.103,0.053,0.023,0.008,0.002,0.001,0.004,0.014,0.033,0.063,0.103,0.144,0.171,0.171,0.144,0.103,0.063,0.033,0.014,0.004,0.001,0.0,0.002,0.007,0.017,0.033,0.053,0.074,0.087,0.087,0.074,0.053,0.033,0.017,0.007,0.002,0.0,0.0,0.0,0.002,0.007,0.014,0.023,0.033,0.039,0.039,0.033,0.023,0.014,0.007,0.002,0.0,0.0,0.0,0.0,0.0,0.002,0.004,0.008,0.012,0.014,0.014,0.012,0.008,0.004,0.002,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.001,0.002,0.003,0.004,0.004,0.003,0.002,0.001,0.0,0.0,0.0,0.0]}],"Lines Split":[{"name":"Lines_Split_10","grid":[0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415,0.415,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.415]},{"name":"Lines_Split_25","grid":[0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762,0.762,0.254,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.254,0.762]},{"name":"Lines_Split_50","grid":[0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882,0.882,0.63,0.378,0.126,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.126,0.378,0.63,0.882]},{"name":"Lines_Split_75","grid":[0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921,0.921,0.754,0.586,0.419,0.251,0.084,0.0,0.0,0.0,0.0,0.084,0.251,0.419,0.586,0.754,0.921]},{"name":"Lines_Split_99","grid":[0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941,0.941,0.814,0.687,0.56,0.434,0.307,0.18,0.054,0.054,0.18,0.307,0.434,0.56,0.687,0.814,0.941]}]};
+const MASK_FOLDERS = Object.keys(MASK_DATA);
+// Emission is approximated by importance sampling: every accumulated frame the rect light shrinks to one cell of a
+// coarse grid (picked in proportion to the mask), so the converged image shows the textured emission incl. reflections.
+function maskCells(folder, index) {
+  const t = MASK_DATA[folder][index]; if (t.cells) return t.cells;
+  const g = t.grid, lines = folder !== 'Circular', cells = [];
+  if (lines) for (let c = 0; c < 16; c++) { // vertical strips in the image -> strips along local X, varying in local Y
+    let m = 0; for (let r = 0; r < 16; r++) m += g[r * 16 + c]; m /= 16;
+    cells.push({ x: 0, y: 0.5 - (c + 0.5) / 16, w: 1, h: 1 / 16, m });
+  } else for (let r = 0; r < 16; r += 2) for (let c = 0; c < 16; c += 2) {
+    const m = (g[r * 16 + c] + g[r * 16 + c + 1] + g[(r + 1) * 16 + c] + g[(r + 1) * 16 + c + 1]) / 4;
+    cells.push({ x: 0.5 - (r + 1) / 16, y: 0.5 - (c + 1) / 16, w: 1 / 8, h: 1 / 8, m });
+  }
+  let sum = 0; for (const c of cells) { sum += c.m; c.cdf = sum; }
+  t.cells = { list: cells.filter(c => c.m > 1e-4), sum };
+  return t.cells;
+}
+const maskThumbs = {};
+for (const f of MASK_FOLDERS) for (const t of MASK_DATA[f]) { const i = new Image(); i.src = 'mask/' + t.name + '.png'; maskThumbs[t.name] = i; }
 function lightingAreaRect(a, b, spread) { // GetLightingAreaRectangle with radius 1 (approximation of addon's helper)
   const h = Math.min(spread, Math.PI) / 2; return (a + 2 * Math.sin(h)) * (b + 2 * Math.sin(h));
 }
@@ -302,7 +326,16 @@ function updateRig() {
     // shadow sample position: stratified point on the emitting surface
     const k = frameIndex + 1 + i * 7919;
     let u = halton(k, 2) - 0.5, v = halton(k, 3) - 0.5;
-    if (L.shape === 'ELLIPSE') { const r = Math.sqrt(halton(k, 2)) * 0.5, a = 2 * Math.PI * halton(k, 3); u = r * Math.cos(a); v = r * Math.sin(a); }
+    if (L.mask) {
+      // textured emission: this frame the light is one grid cell, picked in proportion to the mask
+      const { list, sum } = maskCells(L.mask.folder, L.mask.index), x = halton(k, 5) * sum;
+      let cell = list[list.length - 1]; for (const c of list) if (c.cdf >= x) { cell = c; break; }
+      const cw = cell.w * L.sx, ch = cell.h * L.sy;
+      rect.width = Math.max(cw, 1e-4); rect.height = Math.max(ch, 1e-4);
+      rect.position.copy(b2t(V(cell.x * L.sx, cell.y * L.sy, 0).applyQuaternion(q).add(L.pos)));
+      rect.intensity = visible ? L.energy / (Math.PI * L.sx * L.sy) * sum : 0;
+      u = cell.x + (halton(k, 2) - 0.5) * cell.w; v = cell.y + (halton(k, 3) - 0.5) * cell.h;
+    } else if (L.shape === 'ELLIPSE') { const r = Math.sqrt(halton(k, 2)) * 0.5, a = 2 * Math.PI * halton(k, 3); u = r * Math.cos(a); v = r * Math.sin(a); }
     const local = V(u * L.sx, v * L.sy, 0).applyQuaternion(q).add(L.pos);
     spot.position.copy(b2t(local));
     spot.target.position.copy(SCENE_CENTER); spot.target.updateMatrixWorld();
@@ -435,14 +468,14 @@ function project(vb) { // Blender space -> CSS px (y down)
 
 // ---------------------------------------------------------------- input state machine (LIGHTCONTROL_OT_adjust_light)
 let op = null; // {type, snapshot, ...}
-// Mobile (touch only): no keyboard, so the demo offers just Focus in Reflection mode by touching the plate
-let mobile = false;
+// Mobile (touch only): no keyboard, so the demo offers just Orbit (Rotate) by dragging on the plate
+let mobile = false, lastTouch = null;
 function setMobile(v) { mobile = v; document.body.classList.toggle('mobile', v); }
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) setMobile(true);
 let mouse = [W / 2, H / 2], shift = false;
-const OPS = { r: 'ROTATE', g: 'GRAB', f: 'FOCUS', d: 'DISTANCE', b: 'BRIGHTNESS', s: 'SIZE', a: 'ANGLE', c: 'COLOR', t: 'TILT', w: 'WINDING', ' ': 'PIVOT' };
+const OPS = { r: 'ROTATE', g: 'GRAB', f: 'FOCUS', d: 'DISTANCE', b: 'BRIGHTNESS', s: 'SIZE', a: 'ANGLE', c: 'COLOR', t: 'TILT', w: 'WINDING', m: 'MASK', ' ': 'PIVOT' };
 function startOp(type) {
-  if (op) approve();
+  if (op) approve(true);
   const L = lights[active]; if (!L) return;
   op = { type, snap: cloneLight(L), axis: 'XY', compensate: false, hit: null, colorMode: op?.colorMode };
   op.colorMode = L.colorMode || 'COLOR';
@@ -451,11 +484,22 @@ function startOp(type) {
     const pp = project(pivotOf(L)); op.grabOffset = [pp[0] - mouse[0], pp[1] - mouse[1]];
   }
   if (type === 'FOCUS') op.focusMode = 'REFLECTION';
+  if (type === 'MASK') { op.sel = [...mouse]; op.swH = 0; op.swV = 0; op.tex = L.mask ? { ...L.mask } : { folder: MASK_FOLDERS[0], index: 0 }; }
+  lockPointer();
   if (type === 'PIVOT' || type === 'GRAB' || type === 'FOCUS') applyPointerOp();
   dirty(false);
 }
-function approve() { if (op) { lights[active].colorMode = op.colorMode; op = null; dirty(false); } }
-function cancel() { if (!op) return; const s = op.snap; Object.assign(lights[active], cloneLight(s)); op = null; dirty(false); }
+function approve(keepLock) { if (op) { lights[active].colorMode = op.colorMode; op = null; dirty(false); } if (!keepLock) unlockPointer(); }
+function cancel() { if (!op) return; const s = op.snap; Object.assign(lights[active], cloneLight(s)); op = null; dirty(true); unlockPointer(); }
+// Mouse wrap like Blender's modal operators: during an operation the pointer is locked and a virtual cursor wraps
+// around the frame edges until the operation is approved or cancelled.
+const isLocked = () => document.pointerLockElement === glCanvas;
+function lockPointer() {
+  if (mobile || isLocked() || !glCanvas.requestPointerLock) return;
+  try { const r = glCanvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not allowed here: no wrap */ }
+}
+function unlockPointer() { if (isLocked()) document.exitPointerLock(); }
+document.addEventListener('pointerlockchange', () => { if (!isLocked() && op) cancel(); }); // Esc while locked
 
 function applyDelta(dx, dy) {
   const L = lights[active]; if (!op || !L) return;
@@ -520,6 +564,17 @@ function applyPointerOp() {
     L.rel.copy(h.p).sub(L.pos); L.tilt = [0, 0];
   } else if (op.type === 'PIVOT') {
     const h = rayAt(mouse[0], mouse[1]); if (h) { op.hit = h.obj; setPivotWorld(L, h.p); }
+  } else if (op.type === 'MASK') {
+    if (!L.mask) return;
+    // swipe left/right = next/previous texture, up/down = folder (TXimageChangeThreshold 70, TXfolderChangeThreshold 100)
+    const thH = 70 * UI, thV = 100 * UI, offH = op.sel[0] - mouse[0], offV = mouse[1] - op.sel[1];
+    op.swH = clamp(offH / thH, -1, 1); op.swV = clamp(offV / thV, -1, 1);
+    const n = MASK_DATA[L.mask.folder].length;
+    if (Math.abs(offH) >= thH) { op.sel = [...mouse]; op.swH = 0; L.mask = { folder: L.mask.folder, index: (L.mask.index + Math.sign(offH) + n) % n }; dirty(true); }
+    if (Math.abs(offV) >= thV) { op.sel = [...mouse]; op.swV = 0; const fi = MASK_FOLDERS.indexOf(L.mask.folder);
+      L.mask = { folder: MASK_FOLDERS[(fi + Math.sign(offV) + MASK_FOLDERS.length) % MASK_FOLDERS.length], index: 0 }; dirty(true); }
+    op.tex = { ...L.mask };
+    return;
   }
   dirty(false);
 }
@@ -555,6 +610,7 @@ window.addEventListener('keydown', e => {
     if (k === 'u') return randomize();
     if (k === ' ') {
       if (t === 'GRAB') { if (op.moveMode === 'SNAP') { Object.assign(lights[active], cloneLight(op.snap)); } const pp = project(pivotOf(lights[active])); op.grabOffset = [pp[0] - mouse[0], pp[1] - mouse[1]]; op.moveMode = op.moveMode === 'SNAP' ? 'FREE' : 'SNAP'; applyPointerOp(); return; }
+      if (t === 'MASK') { const L = lights[active]; L.mask = L.mask ? null : { ...op.tex }; op.sel = [...mouse]; dirty(true); return; }
       if (t === 'FOCUS') { op.focusMode = op.focusMode === 'NORMAL' ? 'REFLECTION' : 'NORMAL'; applyPointerOp(); return; }
       if (t === 'DISTANCE') { const L = lights[active]; if (op.compensate) L.energy = op.snap.energy; else L.energy = clamp(op.snap.energy * (distOf(L) / distOf(op.snap)) ** 2, 0.001, 1e8); op.compensate = !op.compensate; dirty(false); return; }
       if (t === 'ANGLE') { const L = lights[active]; if (op.compensate) L.energy = op.snap.energy; else L.energy = op.snap.energy * lightingAreaRect(L.sx, L.sy, L.spread) / lightingAreaRect(L.sx, L.sy, op.snap.spread); op.compensate = !op.compensate; dirty(false); return; }
@@ -589,23 +645,34 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { if (e.key === 'Shift') shift = false; });
 window.addEventListener('blur', () => { shift = false; });
 glCanvas.addEventListener('pointermove', e => {
-  mouse = [e.clientX, e.clientY];
+  if (isLocked()) {
+    if (Math.abs(e.movementX) > 120 || Math.abs(e.movementY) > 120) return;
+    let x = mouse[0] + e.movementX, y = mouse[1] + e.movementY, sx = 0, sy = 0;
+    if (x < 0) sx = W; else if (x >= W) sx = -W; if (y < 0) sy = H; else if (y >= H) sy = -H;
+    mouse = [x + sx, y + sy];
+    if (op && op.sel) op.sel = [op.sel[0] + sx, op.sel[1] + sy];
+  } else mouse = [e.clientX, e.clientY];
   if (!op) return;
-  if (['GRAB', 'FOCUS', 'PIVOT'].includes(op.type)) applyPointerOp();
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') { // touch has no reliable movementX: use the finger's own step
+    const [px, py] = lastTouch || mouse; lastTouch = [e.clientX, e.clientY];
+    if (op.type === 'ROTATE') applyDelta(e.clientX - px, -(e.clientY - py));
+    return;
+  }
+  if (['GRAB', 'FOCUS', 'PIVOT', 'MASK'].includes(op.type)) applyPointerOp();
   // Browsers report one huge movement delta when the pointer re-enters the frame (or the page scrolled / scaled the
   // iframe meanwhile); that made the light jump away. Ignore such deltas.
   else if (Math.abs(e.movementX) < 120 && Math.abs(e.movementY) < 120) applyDelta(e.movementX, -e.movementY);
 });
 glCanvas.addEventListener('pointerdown', e => {
-  if (e.pointerType === 'touch' || e.pointerType === 'pen') { // mobile: drag on the plate = Focus (Reflection)
-    setMobile(true); document.body.classList.add('touched'); e.preventDefault(); glCanvas.setPointerCapture(e.pointerId);
-    mouse = [e.clientX, e.clientY]; startOp('FOCUS'); return;
+  if (e.pointerType === 'touch' || e.pointerType === 'pen') { // mobile: drag on the plate = Orbit (Rotate)
+    setMobile(true); document.body.classList.add('touched'); e.preventDefault(); try { glCanvas.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    mouse = [e.clientX, e.clientY]; lastTouch = [...mouse]; startOp('ROTATE'); return;
   }
   glCanvas.focus({ preventScroll: true });
   if (!op) return;
   if (e.button === 0) approve(); else if (e.button === 2) cancel();
 });
-const endTouch = e => { if ((e.pointerType === 'touch' || e.pointerType === 'pen') && op) approve(); };
+const endTouch = e => { if ((e.pointerType === 'touch' || e.pointerType === 'pen') && op) { lastTouch = null; approve(); } };
 glCanvas.addEventListener('pointerup', endTouch); glCanvas.addEventListener('pointercancel', endTouch);
 glCanvas.addEventListener('contextmenu', e => e.preventDefault());
 glCanvas.addEventListener('wheel', e => {
@@ -613,7 +680,7 @@ glCanvas.addEventListener('wheel', e => {
   e.preventDefault();
   const dir = e.deltaY < 0 ? 1 : -1;
   if (!op) { if (e.shiftKey && lights.length > 1) { active = (active + dir + lights.length) % lights.length; dirty(true); } return; }
-  if (['GRAB', 'FOCUS', 'PIVOT'].includes(op.type)) return;
+  if (['GRAB', 'FOCUS', 'PIVOT', 'MASK'].includes(op.type)) return;
   const wd = dir * SENS.wheel;
   if (op.type === 'ROTATE' && op.axis === 'Y') applyDelta(0, wd);
   else if (op.type === 'COLOR' && op.axis === 'Y') applyDelta(0, wd);
@@ -734,15 +801,34 @@ function widgetColor(L, colorMode, [x, y]) {
 }
 function cursorIcon(type, x, yb) { icon({ L: 'Icon_Click_Left', R: 'Icon_Click_Right', LR: 'Icon_Click_Both' }[type], x, yb, 9, 15); }
 
+// --- mask browser (drawTexturesPreview / drawFolderPreview)
+const easeInCubic = t => t * t * t;
+function drawTexturesPreview(m, sw) {
+  const list = MASK_DATA[m.folder], n = list.length, size = 40, unit = size + 5, half = Math.floor(Math.min(Math.floor(500 / unit), n) / 2);
+  const x0 = W / 2 - size / 2, yb = 80 - size / 2, off = n === 1 ? sw * unit * 0.05 : easeInCubic(Math.abs(sw)) * Math.sign(sw) * unit;
+  const draw = (idx, dx) => { const im = maskThumbs[list[(idx % n + n) % n].name]; if (im.complete && im.naturalWidth) ctx.drawImage(im, x0 + dx - off, Y(yb) - size, size, size); };
+  draw(m.index, 0); for (let i = 1; i <= half; i++) { draw(m.index - i, -unit * i); draw(m.index + i, unit * i); }
+  ctx.strokeStyle = rgba([1, 0.8, 0, 1]); ctx.lineWidth = 2; ctx.strokeRect(x0 - 2 + 1, Y(yb - 2) - size - 4 + 1, size + 2, size + 2);
+}
+function drawFolderPreview(cur, sw) {
+  const F = MASK_FOLDERS, n = F.length, sp = 14, ci = F.indexOf(cur), s = easeInCubic(Math.abs(sw)) * Math.sign(sw), a = Math.abs(s);
+  const def = [0.92941, 0.93725, 1, 1], sel = [1, 0.8, 0, 1], mix = (c1, c2, t) => c1.map((v, i) => lerp(v, c2[i], clamp(t, 0, 1)));
+  const at = (name, size, col, dy) => { if (size < 1) return; font(size); const w = textDims(name)[0]; text(name, W / 2 - w / 2, 150 - dy, col); };
+  const prev = F[(ci + 1) % n], next = F[(ci - 1 + n) % n];
+  at(cur, lerp(16, 12, a), mix(sel, def, a), s * sp);
+  at(prev, s >= 0 ? lerp(12, 16, a) : lerp(12, 0, a), mix(def, sel, s), -sp + s * sp);
+  at(next, s < 0 ? lerp(12, 16, a) : lerp(12, 0, a), mix(def, sel, -s), sp + s * sp);
+}
+
 // --- shortcut lists
 const SC = { // label, modifier
-  rot: ['R'], grab: ['G'], focus: ['F'], dist: ['D'], bright: ['B'], size: ['S'], angle: ['A'], color: ['C'], tilt: ['T'], wind: ['W'],
+  mask: ['M'], rot: ['R'], grab: ['G'], focus: ['F'], dist: ['D'], bright: ['B'], size: ['S'], angle: ['A'], color: ['C'], tilt: ['T'], wind: ['W'],
   newL: ['E', 'Shift'], next: ['→'], prev: ['←'], del: ['X'], dup: ['D', 'Shift'], solo: ['S', 'Shift'], hide: ['H'], world: ['W', 'Shift'] };
 // command lists sit at the bottom-left, a bit larger than in Blender (LIST_FONT / LIST_SP)
-const LIST_X = 44, LIST_DX = 66, LIST_FONT = 15, LIST_SP = 18, LIST_BOTTOM = 34;
+const LIST_X = 66, LIST_DX = 66, LIST_FONT = 15, LIST_SP = 18, LIST_BOTTOM = 34;
 function rootItems() {
   const L = lights[active];
-  let list = [[SC.rot, 'Rotation'], [SC.grab, 'Grab'], [SC.focus, 'Focus'], [SC.dist, 'Distance'], null, [SC.bright, 'Brightness'], [SC.size, 'Size'], [SC.angle, 'Angle'], [SC.color, 'Color']];
+  let list = [[SC.rot, 'Rotation'], [SC.grab, 'Grab'], [SC.focus, 'Focus'], [SC.dist, 'Distance'], null, [SC.bright, 'Brightness'], [SC.size, 'Size'], [SC.angle, 'Angle'], [SC.color, 'Color'], null, [SC.mask, 'Mask Light']];
   if (advanced) {
     list.splice(3, 0, [SC.tilt, 'Tilt'], [SC.wind, 'Winding']);
     list.push(null, [SC.newL, 'New Light'], [SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light'], [SC.dup, 'Duplicate Light'],
@@ -777,7 +863,7 @@ function opOptions() {
     DISTANCE: [['Shift', 'Slow Change'], ['Space', 'Brightness Conservation']],
     ANGLE: [['Shift', 'Slow Change'], ['Space', 'Brightness Conservation']],
     COLOR: [['Shift', 'Slow Change'], ['U', 'Unpredictable'], ['Space', op.colorMode === 'COLOR' ? 'Switch to Temperature' : 'Switch to Colors']],
-    TILT: [['Shift', 'Slow Change'], ['R', 'Reset Tilt']], WINDING: [['Shift', 'Slow Change'], ['R', 'Reset Winding']] }[op.type] || [];
+    TILT: [['Shift', 'Slow Change'], ['R', 'Reset Tilt']], WINDING: [['Shift', 'Slow Change'], ['R', 'Reset Winding']], MASK: [['Space', 'Cycle Mask Mode']] }[op.type] || [];
 }
 function opTop() { return LIST_BOTTOM + Math.max(opOptions().length - 1, 0) * LIST_SP; }
 function opList([x0, y0]) {
@@ -829,6 +915,12 @@ function drawHUD() {
 }
 function drawHUDInner() {
   ctx.setTransform(DPR * UI, 0, 0, DPR * UI, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (isLocked()) { // virtual cursor (the real one is hidden while it wraps around the frame)
+    const [mx, my] = mouse; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    for (const w of [3, 1.5]) { ctx.lineWidth = w; ctx.strokeStyle = w > 2 ? 'rgba(0,0,0,.6)' : '#fff'; ctx.beginPath();
+      ctx.moveTo(mx - 8, my); ctx.lineTo(mx - 3, my); ctx.moveTo(mx + 3, my); ctx.lineTo(mx + 8, my);
+      ctx.moveTo(mx, my - 8); ctx.lineTo(mx, my - 3); ctx.moveTo(mx, my + 3); ctx.lineTo(mx, my + 8); ctx.stroke(); }
+  }
   ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
   if (!lights.length) return;
   // bottom-right: visibility mode, world, status
@@ -875,6 +967,15 @@ function drawHUDInner() {
       arrowsAtMouse('X', 'PITCH'); arrowsAtMouse('Y', 'YAW');
     } else if (t === 'WINDING') {
       widgetWinding(L.winding, wp); p = header('WINDING', vp); value(p, deg(L.winding), 1, '°'); arrowsAtMouse('X', 'WINDING');
+    } else if (t === 'MASK') {
+      p = header('MASK', vp);
+      if (!L.mask) { icon('Operators_Texture_None', wp[0], wp[1], 80, 80); mode('NO MASK', p); }
+      else {
+        const th = maskThumbs[MASK_DATA[L.mask.folder][L.mask.index].name]; if (th.complete && th.naturalWidth) ctx.drawImage(th, wp[0], Y(wp[1]) - 80, 80, 80);
+        p = mode('TEXTURE', p); value(p, MASK_DATA[L.mask.folder][L.mask.index].name, 0);
+        drawTexturesPreview(L.mask, op.swH); drawFolderPreview(L.mask.folder, op.swV);
+        arrowsAtMouse('X', 'TEXTURE'); arrowsAtMouse('Y', 'FOLDER');
+      }
     } else if (t === 'COLOR') {
       widgetColor(L, op.colorMode, wp); p = header('COLOR', vp);
       if (op.colorMode === 'COLOR') {
@@ -890,7 +991,6 @@ function drawHUDInner() {
     opList([LIST_X, opTop()]);
   } else {
     if (mobile) return;
-    font(LIST_FONT); text('Save & Exit', LIST_X + LIST_DX, rootTop() + 62, ACCENT); cursorIcon('LR', LIST_X, rootTop() + 62);
     rootList([LIST_X, rootTop()]);
   }
 }
