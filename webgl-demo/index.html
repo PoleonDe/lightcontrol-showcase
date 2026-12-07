@@ -180,7 +180,7 @@ function maskCells(folder, index) {
   return t.cells;
 }
 const maskThumbs = {};
-for (const f of MASK_FOLDERS) for (const t of MASK_DATA[f]) { const i = new Image(); i.src = 'mask/' + t.name + '.png'; maskThumbs[t.name] = i; }
+// mask thumbnails are not loaded: Mask mode is excluded from the web demo
 function lightingAreaRect(a, b, spread) { // GetLightingAreaRectangle with radius 1 (approximation of addon's helper)
   const h = Math.min(spread, Math.PI) / 2; return (a + 2 * Math.sin(h)) * (b + 2 * Math.sin(h));
 }
@@ -473,7 +473,7 @@ let mobile = false, lastTouch = null;
 function setMobile(v) { mobile = v; document.body.classList.toggle('mobile', v); }
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) setMobile(true);
 let mouse = [W / 2, H / 2], shift = false;
-const OPS = { r: 'ROTATE', g: 'GRAB', f: 'FOCUS', d: 'DISTANCE', b: 'BRIGHTNESS', s: 'SIZE', a: 'ANGLE', c: 'COLOR', t: 'TILT', w: 'WINDING', m: 'MASK', ' ': 'PIVOT' };
+const OPS = { r: 'ROTATE', g: 'GRAB', f: 'FOCUS', d: 'DISTANCE', b: 'BRIGHTNESS', s: 'SIZE', a: 'ANGLE', c: 'COLOR', t: 'TILT', w: 'WINDING', ' ': 'PIVOT' }; // Mask mode is not part of the web demo
 function startOp(type) {
   if (op) approve(true);
   const L = lights[active]; if (!L) return;
@@ -630,7 +630,7 @@ window.addEventListener('keydown', e => {
   if (e.shiftKey) {
     if (k === 'e') return addLight();
     if (k === 'd') { if (lights.length < MAX_LIGHTS) { const c = cloneLight(lights[active]); lightCounter++; c.name = 'Area Light.00' + (lightCounter - 1); lights.push(c); active = lights.length - 1; dirty(true); } return; }
-    if (k === 's') { soloIndex = soloIndex === active ? -1 : active; dirty(true); return; }
+    if (k === 's') { if (lights.length < 2 && soloIndex < 0) return; soloIndex = soloIndex === active ? -1 : active; dirty(true); return; }
     if (k === 'w') { worldOn = !worldOn; dirty(true); return; }
     return;
   }
@@ -828,13 +828,17 @@ const SC = { // label, modifier
 const LIST_X = 66, LIST_DX = 66, LIST_FONT = 15, LIST_SP = 18, LIST_BOTTOM = 34;
 function rootItems() {
   const L = lights[active];
-  let list = [[SC.rot, 'Rotation'], [SC.grab, 'Grab'], [SC.focus, 'Focus'], [SC.dist, 'Distance'], null, [SC.bright, 'Brightness'], [SC.size, 'Size'], [SC.angle, 'Angle'], [SC.color, 'Color'], null, [SC.mask, 'Mask Light']];
+  let list = [[SC.rot, 'Rotation'], [SC.grab, 'Grab'], [SC.focus, 'Focus'], [SC.dist, 'Distance'], null, [SC.bright, 'Brightness'], [SC.size, 'Size'], [SC.angle, 'Angle'], [SC.color, 'Color']];
   if (advanced) {
     list.splice(3, 0, [SC.tilt, 'Tilt'], [SC.wind, 'Winding']);
-    list.push(null, [SC.newL, 'New Light'], [SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light'], [SC.dup, 'Duplicate Light'],
-      null, [SC.solo, soloIndex === active ? 'Unsolo Light' : 'Solo Light'], [SC.hide, 'Hide Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World']);
+    // next / prev / delete / solo only mean something with more than one light
+    const many = lights.length > 1;
+    list.push(null, [SC.newL, 'New Light'], ...(many ? [[SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light']] : []), [SC.dup, 'Duplicate Light'],
+      null, ...(many ? [[SC.solo, soloIndex === active ? 'Unsolo Light' : 'Solo Light']] : []), [SC.hide, 'Hide Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World']);
   }
-  if (L.hidden) list = [[SC.hide, 'Show Light'], [SC.solo, 'Solo Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World'], null, [SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light']];
+  if (L.hidden) list = lights.length > 1
+    ? [[SC.hide, 'Show Light'], [SC.solo, 'Solo Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World'], null, [SC.next, 'Next Light'], [SC.prev, 'Prev Light'], [SC.del, 'Delete Light']]
+    : [[SC.hide, 'Show Light'], [SC.world, worldOn ? 'Deactivate World' : 'Activate World']];
   return list;
 }
 const rootHintShown = () => !advanced && !lights[active].hidden;
